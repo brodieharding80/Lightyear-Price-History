@@ -147,14 +147,7 @@ export default function SupplierTab({ dataVersion }: { dataVersion: number }) {
   }, [rows, filter]);
 
   if (!suppliers.length) {
-    return (
-      <div className="card">
-        <div className="empty">
-          No suppliers found yet. Import a Lightyear CSV export above (it needs a "Supplier Name"
-          column), then pick a supplier here.
-        </div>
-      </div>
-    );
+    return null;
   }
 
   return (
