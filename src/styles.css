@@ -289,7 +289,7 @@ body {
 .sHead,
 .sRow {
   display: grid;
-  grid-template-columns: 1fr 80px 95px 70px;
+  grid-template-columns: 1fr 80px 95px;
   gap: 8px;
   align-items: center;
 }
@@ -353,10 +353,6 @@ body {
   .sHead,
   .sRow {
     grid-template-columns: 1fr 70px 80px;
-  }
-  .sHead > :nth-child(4),
-  .sRow > :nth-child(4) {
-    display: none;
   }
   .statGrid {
     grid-template-columns: repeat(2, 1fr);
