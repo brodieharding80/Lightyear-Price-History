@@ -39,12 +39,6 @@ function priceOf(p: PricePoint, inc: boolean) {
   return typeof v === 'number' && Number.isFinite(v) ? v : undefined;
 }
 
-function pct(n?: number) {
-  if (n === undefined || !Number.isFinite(n)) return '—';
-  const sign = n > 0 ? '+' : '';
-  return `${sign}${n.toFixed(1)}%`;
-}
-
 export default function SupplierTab({ dataVersion }: { dataVersion: number }) {
   const [suppliers, setSuppliers] = useState<string[]>([]);
   const [supplier, setSupplier] = useState<string>(() => readLs(LS_SUPPLIER, ''));
@@ -234,7 +228,6 @@ export default function SupplierTab({ dataVersion }: { dataVersion: number }) {
                 <div>Item</div>
                 <div className="num">Last</div>
                 <div className="num">Avg</div>
-                <div className="num">vs avg</div>
               </div>
               {visible.map((r) => {
                 const open = expanded === r.prodCode;
@@ -247,12 +240,6 @@ export default function SupplierTab({ dataVersion }: { dataVersion: number }) {
                     >
                       <div className="sItem">
                         <div className="liTitle">{r.description}</div>
-                        <div className="liMeta">
-                          <span className="pill">{r.prodCode}</span>
-                          <span className="muted">
-                            Last: {r.last?.billDate ?? '—'} • {r.points.length} records
-                          </span>
-                        </div>
                       </div>
                       <div className="num strong">{currency(r.lastPrice)}</div>
                       <div className="num">
@@ -260,18 +247,6 @@ export default function SupplierTab({ dataVersion }: { dataVersion: number }) {
                         <div className="muted">
                           {r.count === 1 ? '1 bill' : `${r.count} bills`}
                         </div>
-                      </div>
-                      <div
-                        className={
-                          'num ' +
-                          (r.changePct === undefined || Math.abs(r.changePct) < 0.05
-                            ? 'muted'
-                            : r.changePct > 0
-                              ? 'up'
-                              : 'down')
-                        }
-                      >
-                        {pct(r.changePct)}
                       </div>
                     </button>
                     {open && <ItemHistory row={r} showInc={showInc} />}
@@ -282,7 +257,7 @@ export default function SupplierTab({ dataVersion }: { dataVersion: number }) {
           )}
           <div className="footnote">
             Average is the mean unit price ({showInc ? 'inc' : 'ex'} GST) across all of this
-            supplier's bills found for the item. "vs avg" compares the latest price to that average.
+            supplier's bills found for the item.
             Tap an item to see its full price history.
           </div>
         </div>
