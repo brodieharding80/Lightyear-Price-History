@@ -1,12 +1,8 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
-import { format, parseISO, subDays } from 'date-fns';
 import { Line } from 'react-chartjs-2';
 import { db } from './db';
 import type { PricePoint } from './db';
 import { currency } from './format';
-
-type SortKey = 'recent' | 'name' | 'change' | 'avg';
-type Anchor = 'today' | 'latest';
 
 type ItemRow = {
   prodCode: string;
@@ -15,15 +11,13 @@ type ItemRow = {
   last?: PricePoint;
   lastPrice?: number;
   avg?: number;
-  windowCount: number;
+  count: number;
   min?: number;
   max?: number;
-  changePct?: number; // last price vs window average
+  changePct?: number; // last price vs average of all bills
 };
 
 const LS_SUPPLIER = 'supplierTab.supplier';
-const LS_DAYS = 'supplierTab.days';
-const LS_ANCHOR = 'supplierTab.anchor';
 
 function readLs(key: string, fallback: string) {
   try {
@@ -54,20 +48,13 @@ function pct(n?: number) {
 export default function SupplierTab({ dataVersion }: { dataVersion: number }) {
   const [suppliers, setSuppliers] = useState<string[]>([]);
   const [supplier, setSupplier] = useState<string>(() => readLs(LS_SUPPLIER, ''));
-  const [daysInput, setDaysInput] = useState<string>(() => readLs(LS_DAYS, '30'));
-  const [anchor, setAnchor] = useState<Anchor>(
-    () => (readLs(LS_ANCHOR, 'today') === 'latest' ? 'latest' : 'today')
-  );
   const [showInc, setShowInc] = useState(true);
   const [filter, setFilter] = useState('');
-  const [sort, setSort] = useState<SortKey>('recent');
   const [expanded, setExpanded] = useState<string | null>(null);
 
   const [points, setPoints] = useState<PricePoint[]>([]);
   const [descriptions, setDescriptions] = useState<Map<string, string>>(new Map());
   const [loading, setLoading] = useState(false);
-
-  const days = Math.max(1, Math.floor(Number(daysInput) || 0));
 
   // Load supplier list
   useEffect(() => {
@@ -115,17 +102,6 @@ export default function SupplierTab({ dataVersion }: { dataVersion: number }) {
   }, [supplier, dataVersion]);
 
   useEffect(() => writeLs(LS_SUPPLIER, supplier), [supplier]);
-  useEffect(() => writeLs(LS_DAYS, daysInput), [daysInput]);
-  useEffect(() => writeLs(LS_ANCHOR, anchor), [anchor]);
-
-  // Window: [start, end] inclusive, as yyyy-MM-dd strings
-  const latestBillDate = useMemo(
-    () => points.reduce((m, p) => (p.billDate > m ? p.billDate : m), ''),
-    [points]
-  );
-  const windowEnd =
-    anchor === 'latest' && latestBillDate ? latestBillDate : format(new Date(), 'yyyy-MM-dd');
-  const windowStart = format(subDays(parseISO(windowEnd), days - 1), 'yyyy-MM-dd');
 
   const rows = useMemo<ItemRow[]>(() => {
     const byCode = new Map<string, PricePoint[]>();
@@ -142,14 +118,7 @@ export default function SupplierTab({ dataVersion }: { dataVersion: number }) {
       const lastPrice = last ? priceOf(last, showInc) : undefined;
 
       const all = pts.map((p) => priceOf(p, showInc)).filter((v): v is number => v !== undefined);
-      const inWindow = pts
-        .filter((p) => p.billDate >= windowStart && p.billDate <= windowEnd)
-        .map((p) => priceOf(p, showInc))
-        .filter((v): v is number => v !== undefined);
-
-      const avg = inWindow.length
-        ? inWindow.reduce((s, v) => s + v, 0) / inWindow.length
-        : undefined;
+      const avg = all.length ? all.reduce((s, v) => s + v, 0) / all.length : undefined;
 
       out.push({
         prodCode,
@@ -158,7 +127,7 @@ export default function SupplierTab({ dataVersion }: { dataVersion: number }) {
         last,
         lastPrice,
         avg,
-        windowCount: inWindow.length,
+        count: all.length,
         min: all.length ? Math.min(...all) : undefined,
         max: all.length ? Math.max(...all) : undefined,
         changePct:
@@ -168,7 +137,7 @@ export default function SupplierTab({ dataVersion }: { dataVersion: number }) {
       });
     }
     return out;
-  }, [points, descriptions, showInc, windowStart, windowEnd]);
+  }, [points, descriptions, showInc]);
 
   const visible = useMemo(() => {
     const q = filter.trim().toLowerCase();
@@ -178,23 +147,10 @@ export default function SupplierTab({ dataVersion }: { dataVersion: number }) {
         )
       : rows.slice();
 
-    list.sort((a, b) => {
-      switch (sort) {
-        case 'name':
-          return a.description.localeCompare(b.description);
-        case 'change':
-          return Math.abs(b.changePct ?? -1) - Math.abs(a.changePct ?? -1);
-        case 'avg':
-          return (b.avg ?? -1) - (a.avg ?? -1);
-        case 'recent':
-        default:
-          return (b.last?.billDate ?? '').localeCompare(a.last?.billDate ?? '');
-      }
-    });
+    // Most recently bought first
+    list.sort((a, b) => (b.last?.billDate ?? '').localeCompare(a.last?.billDate ?? ''));
     return list;
-  }, [rows, filter, sort]);
-
-  const itemsInWindow = rows.filter((r) => r.windowCount > 0).length;
+  }, [rows, filter]);
 
   if (!suppliers.length) {
     return (
@@ -230,30 +186,6 @@ export default function SupplierTab({ dataVersion }: { dataVersion: number }) {
             </select>
           </label>
 
-          <label className="field">
-            <span className="fieldLabel">Average over (days)</span>
-            <input
-              className="input days"
-              type="number"
-              inputMode="numeric"
-              min={1}
-              value={daysInput}
-              onChange={(e) => setDaysInput(e.target.value)}
-            />
-          </label>
-
-          <label className="field">
-            <span className="fieldLabel">Ending</span>
-            <select
-              className="input"
-              value={anchor}
-              onChange={(e) => setAnchor(e.target.value as Anchor)}
-            >
-              <option value="today">Today</option>
-              <option value="latest">Latest bill</option>
-            </select>
-          </label>
-
           <div className="field">
             <span className="fieldLabel">Price</span>
             <div className="toggle">
@@ -277,7 +209,7 @@ export default function SupplierTab({ dataVersion }: { dataVersion: number }) {
           <div className="status">
             {loading
               ? 'Loading…'
-              : `${rows.length} items • ${points.length} price records • ${itemsInWindow} items bought between ${windowStart} and ${windowEnd}`}
+              : `${rows.length} items • ${points.length} price records`}
           </div>
         )}
       </div>
@@ -292,17 +224,6 @@ export default function SupplierTab({ dataVersion }: { dataVersion: number }) {
               placeholder="Filter this supplier's items…"
               style={{ flex: 1, minWidth: 200 }}
             />
-            <select
-              className="input"
-              value={sort}
-              onChange={(e) => setSort(e.target.value as SortKey)}
-              aria-label="Sort items"
-            >
-              <option value="recent">Most recent</option>
-              <option value="name">Name A–Z</option>
-              <option value="change">Biggest change vs avg</option>
-              <option value="avg">Highest average</option>
-            </select>
           </div>
 
           {visible.length === 0 ? (
@@ -312,7 +233,7 @@ export default function SupplierTab({ dataVersion }: { dataVersion: number }) {
               <div className="sHead">
                 <div>Item</div>
                 <div className="num">Last</div>
-                <div className="num">Avg {days}d</div>
+                <div className="num">Avg</div>
                 <div className="num">vs avg</div>
               </div>
               {visible.map((r) => {
@@ -337,7 +258,7 @@ export default function SupplierTab({ dataVersion }: { dataVersion: number }) {
                       <div className="num">
                         <div className="strong">{currency(r.avg)}</div>
                         <div className="muted">
-                          {r.windowCount ? `${r.windowCount} bills` : 'none in range'}
+                          {r.count === 1 ? '1 bill' : `${r.count} bills`}
                         </div>
                       </div>
                       <div
@@ -353,15 +274,15 @@ export default function SupplierTab({ dataVersion }: { dataVersion: number }) {
                         {pct(r.changePct)}
                       </div>
                     </button>
-                    {open && <ItemHistory row={r} showInc={showInc} windowStart={windowStart} windowEnd={windowEnd} />}
+                    {open && <ItemHistory row={r} showInc={showInc} />}
                   </Fragment>
                 );
               })}
             </div>
           )}
           <div className="footnote">
-            Average is the mean unit price ({showInc ? 'inc' : 'ex'} GST) of this supplier's bills
-            from {windowStart} to {windowEnd}. "vs avg" compares the latest price to that average.
+            Average is the mean unit price ({showInc ? 'inc' : 'ex'} GST) across all of this
+            supplier's bills found for the item. "vs avg" compares the latest price to that average.
             Tap an item to see its full price history.
           </div>
         </div>
@@ -373,13 +294,9 @@ export default function SupplierTab({ dataVersion }: { dataVersion: number }) {
 function ItemHistory({
   row,
   showInc,
-  windowStart,
-  windowEnd,
 }: {
   row: ItemRow;
   showInc: boolean;
-  windowStart: string;
-  windowEnd: string;
 }) {
   const chartData = useMemo(
     () => ({
@@ -418,7 +335,7 @@ function ItemHistory({
           <div className="strong">{currency(row.max)}</div>
         </div>
         <div>
-          <div className="muted">Average in range</div>
+          <div className="muted">Average</div>
           <div className="strong">{currency(row.avg)}</div>
         </div>
         <div>
@@ -449,9 +366,8 @@ function ItemHistory({
           .slice()
           .reverse()
           .map((p, idx) => {
-            const inRange = p.billDate >= windowStart && p.billDate <= windowEnd;
             return (
-              <div className={'tRow' + (inRange ? ' inRange' : '')} key={p.id ?? idx}>
+              <div className="tRow" key={p.id ?? idx}>
                 <div className="tDate">{p.billDate}</div>
                 <div className="tMid">
                   <div className="tPrice">{currency(priceOf(p, showInc))}</div>
@@ -459,7 +375,6 @@ function ItemHistory({
                     {[
                       p.billNumber ? `Bill ${p.billNumber}` : '',
                       p.quantity ? `Qty ${p.quantity}` : '',
-                      inRange ? 'in average' : '',
                     ]
                       .filter(Boolean)
                       .join(' • ')}
