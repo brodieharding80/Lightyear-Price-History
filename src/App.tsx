@@ -24,16 +24,12 @@ ChartJS.register(
 );
 
 export default function App() {
-  const [status, setStatus] = useState<string>(
-    'Lightyear > Archive & Reporting > Report Type = Line Item Level > Search > Export'
-  );
   const [busy, setBusy] = useState(false);
   // Bumped after import/clear so the Search tab reloads its data
   const [dataVersion, setDataVersion] = useState(0);
 
   async function handleImport() {
     setBusy(true);
-    setStatus('Opening file picker…');
 
     try {
       const input = document.createElement('input');
@@ -43,25 +39,18 @@ export default function App() {
         try {
           const file = input.files?.[0];
           if (!file) {
-            setStatus('Import cancelled.');
             setBusy(false);
             return;
           }
 
-          setStatus(`Reading ${file.name}…`);
           const text = await file.text();
 
-          setStatus(`Importing…`);
           const res = await importCsvText(text, false);
-
-          setStatus(
-            `Imported ${res.itemsAdded} items and ${res.pointsAdded} price points.` +
-              (res.errors.length ? ` (First error: ${res.errors[0]})` : '')
-          );
+          if (res.errors.length) console.warn('Import errors:', res.errors);
 
           setDataVersion((v) => v + 1);
         } catch (e: any) {
-          setStatus(`Import failed: ${String(e?.message || e)}`);
+          alert(`Import failed: ${String(e?.message || e)}`);
         } finally {
           setBusy(false);
         }
@@ -69,7 +58,7 @@ export default function App() {
 
       input.click();
     } catch (e: any) {
-      setStatus(`Import failed: ${String(e?.message || e)}`);
+      alert(`Import failed: ${String(e?.message || e)}`);
       setBusy(false);
     }
   }
@@ -80,7 +69,6 @@ export default function App() {
     try {
       await clearDb();
       setDataVersion((v) => v + 1);
-      setStatus('Database cleared.');
     } finally {
       setBusy(false);
     }
@@ -91,9 +79,6 @@ export default function App() {
       <header className="header">
         <div>
           <div className="title">Price History</div>
-          <div className="subtitle">
-            Import an exported CSV from Lightyear to view pricing history.
-          </div>
         </div>
 
         <button className="btn ghost" disabled={busy} onClick={handleClear}>
@@ -107,7 +92,6 @@ export default function App() {
             Import CSV
           </button>
         </div>
-        <div className="status">{status}</div>
       </div>
 
       <div className="tabs" role="tablist">
