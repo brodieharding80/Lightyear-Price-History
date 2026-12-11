@@ -3,26 +3,6 @@ import { clearDb } from './db';
 import { importCsvText } from './parse';
 import SupplierTab from './SupplierTab';
 
-import {
-  Chart as ChartJS,
-  CategoryScale,
-  LinearScale,
-  PointElement,
-  LineElement,
-  Tooltip,
-  Legend,
-} from 'chart.js';
-
-// Registered here once for the charts in the Search tab
-ChartJS.register(
-  CategoryScale,
-  LinearScale,
-  PointElement,
-  LineElement,
-  Tooltip,
-  Legend
-);
-
 export default function App() {
   const [busy, setBusy] = useState(false);
   // Bumped after import/clear so the Search tab reloads its data

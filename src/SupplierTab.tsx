@@ -1,5 +1,4 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
-import { Line } from 'react-chartjs-2';
 import { db } from './db';
 import type { PricePoint } from './db';
 import { currency } from './format';
@@ -266,31 +265,6 @@ function ItemHistory({
   row: ItemRow;
   showInc: boolean;
 }) {
-  const chartData = useMemo(
-    () => ({
-      labels: row.points.map((p) => p.billDate),
-      datasets: [
-        {
-          label: showInc ? 'Unit Price Inc' : 'Unit Price Ex',
-          data: row.points.map((p) => priceOf(p, showInc) ?? null),
-          spanGaps: true,
-        },
-        ...(row.avg !== undefined
-          ? [
-              {
-                label: 'Average',
-                data: row.points.map(() => row.avg as number),
-                borderDash: [6, 4],
-                pointRadius: 0,
-                borderWidth: 1,
-              },
-            ]
-          : []),
-      ],
-    }),
-    [row, showInc]
-  );
-
   return (
     <div className="sDetail">
       <div className="statGrid">
@@ -311,23 +285,6 @@ function ItemHistory({
           <div className="strong">{row.points.length}</div>
         </div>
       </div>
-
-      {row.points.length >= 2 && (
-        <div className="chartBox">
-          <Line
-            data={chartData}
-            options={{
-              responsive: true,
-              maintainAspectRatio: false,
-              plugins: { legend: { display: false } },
-              scales: {
-                x: { ticks: { maxTicksLimit: 6 } },
-                y: { ticks: { maxTicksLimit: 6 } },
-              },
-            }}
-          />
-        </div>
-      )}
 
       <div className="table">
         {row.points
