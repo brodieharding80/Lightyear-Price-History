@@ -247,11 +247,6 @@ export default function SupplierTab({ dataVersion }: { dataVersion: number }) {
               })}
             </div>
           )}
-          <div className="footnote">
-            Average is the mean unit price ({showInc ? 'inc' : 'ex'} GST) across all of this
-            supplier's bills found for the item.
-            Tap an item to see its full price history.
-          </div>
         </div>
       )}
     </>
